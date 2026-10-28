@@ -1,7 +1,7 @@
 # KK_BetterSquirt
 > Makes manko go pew
 >
-> (demo: https://files.catbox.moe/jryeb0.webm)
+> (NSFW demo: https://files.catbox.moe/jryeb0.webm)
 
 
 ## Dependencies
