@@ -79,8 +79,10 @@ namespace KK_BetterSquirt
 			{
 				foreach (CharaSquirt charaSquirt in CharaSquirtList)
 				{
+					if (charaSquirt == null) continue;
 					if (charaSquirt.NewParticle != null)
 						Destroy(charaSquirt.NewParticle.gameObject);
+					Destroy(charaSquirt);
 				}
 			}
 
@@ -90,6 +92,12 @@ namespace KK_BetterSquirt
 			HVoiceCtrl hVoiceCtrl = procTraverse.Field("voice").GetValue<HVoiceCtrl>();
 			GameObject asset = GetParticleAsset();
 
+			if (asset == null) return false;
+#if KKS
+			var females = procTraverse.Field("lstFemale").GetValue<List<ChaControl>>();
+			var slots = new[] { ParticleBinding.Read(procTraverse, "particle"), ParticleBinding.Read(procTraverse, "particle1") };
+			int slotCount = Math.Min(females?.Count ?? 0, slots.Length);
+#else
 			//Get vanilla ParticleSystems that are not null, so theoretically there would be one ParticleSystem per female.
 			//"particle" corresponds to the first female, and "particle1" corresponds to the second female if she exists
 			string[] particleFields = { "particle", "particle1" };
@@ -100,6 +108,8 @@ namespace KK_BetterSquirt
 				.Select(dic => dic[2].particle)
 				.ToList();
 
+			int slotCount = vanillaParticles.Count;
+#endif
 			//Get HandCtrl objects. Each one corresponds to each female
 			List<MonoBehaviour> handCtrls = new List<MonoBehaviour>();
 			if (Type.GetType("VRHScene, Assembly-CSharp") == null)
@@ -111,24 +121,41 @@ namespace KK_BetterSquirt
 				handCtrls = procTraverse.Field("vrHands").GetValue<MonoBehaviour[]>().ToList();
 
 
-			for (int i = 0; i < vanillaParticles.Count; i++)
+			for (int i = 0; i < slotCount; i++)
 			{
-				if (vanillaParticles[i] == null || handCtrls[i] == null)
+				if (i >= handCtrls.Count || handCtrls[i] == null || hVoiceCtrl?.nowVoices == null ||
+					i >= hVoiceCtrl.nowVoices.Length || hVoiceCtrl.nowVoices[i] == null)
 				{
-					BetterSquirt.Logger.LogError("Null reference to vanilla ParticleSystem or HandCtrl. List index mismatch?");
+					BetterSquirt.Logger.LogWarning($"Missing hand or voice for P{i + 1}, skipping this slot.");
+					continue;
+				}
+
+#if KKS
+				var vanilla = ParticleBinding.ForBody(females[i], slots[i] ?? slots[1 - i], out bool owned);
+#else
+				var vanilla = vanillaParticles[i];
+#endif
+				if (vanilla == null || vanilla.transform.parent == null)
+				{
+					BetterSquirt.Logger.LogWarning($"Missing particle attachment for P{i + 1}, skipping this slot.");
 					continue;
 				}
 
 				GameObject newGameObject = Instantiate(asset);
 				newGameObject.name = asset.name;
-				newGameObject.transform.SetParent(vanillaParticles[i].transform.parent);
+				newGameObject.transform.SetParent(vanilla.transform.parent);
 				//Adjust the position and rotation of the new Particle System to make sure the stream comes out of the manko at the right place and the right angle
 				newGameObject.transform.localPosition = new Vector3(-0.01f, 0f, 0f);
 				newGameObject.transform.localRotation = Quaternion.Euler(new Vector3(60f, 0, 0f));
 				newGameObject.transform.localScale = Vector3.one;
 
 				var charaSquirt = proc.gameObject.AddComponent<CharaSquirt>();
-				charaSquirt.Init(vanillaParticles[i], newGameObject.GetComponent<ParticleSystem>(), handCtrls[i], hVoiceCtrl.nowVoices[i]);
+				charaSquirt.Init(vanilla, newGameObject.GetComponent<ParticleSystem>(), handCtrls[i], hVoiceCtrl.nowVoices[i]);
+#if KKS
+				if (owned) charaSquirt.OwnedParticle = vanilla;
+				if (slotCount > 1)
+					BetterSquirt.Logger.LogInfo($"Bound P{i + 1} effect to body {females[i].GetInstanceID()}, parent {vanilla.transform.parent.GetInstanceID()} (cloned fallback: {owned}).");
+#endif
 				CharaSquirtList.Add(charaSquirt);
 			}
 
@@ -141,7 +168,7 @@ namespace KK_BetterSquirt
 				return false;
 			}
 
-			BetterSquirt.Logger.LogDebug($"Initialized {CharaSquirtList.Count} CharaSquirt (vanilla particles: {vanillaParticles.Count}, hands: {handCtrls.Count})");
+			BetterSquirt.Logger.LogDebug($"Initialized {CharaSquirtList.Count} CharaSquirt (slots: {slotCount}, hands: {handCtrls.Count})");
 
 			return true;
 		}

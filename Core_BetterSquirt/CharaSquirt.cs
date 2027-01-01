@@ -52,6 +52,15 @@ namespace KK_BetterSquirt
 #endif
 		}
 
+#if KKS
+		internal ParticleSystem OwnedParticle { get; set; }
+
+		private void OnDestroy()
+		{
+			if (OwnedParticle != null) Destroy(OwnedParticle.gameObject);
+		}
+#endif
+
 		private void Update()
 		{
 			if (_touchCoolDown > 0)
