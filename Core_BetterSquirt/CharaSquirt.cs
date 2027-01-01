@@ -47,7 +47,19 @@ namespace KK_BetterSquirt
 			NewParticle = newParticle;
 			Hand = hand;
 			Voice = voice;
+#if KKS
+			DropletResources.Apply(newParticle);
+#endif
 		}
+
+#if KKS
+		internal ParticleSystem OwnedParticle { get; set; }
+
+		private void OnDestroy()
+		{
+			if (OwnedParticle != null) Destroy(OwnedParticle.gameObject);
+		}
+#endif
 
 		private void Update()
 		{
