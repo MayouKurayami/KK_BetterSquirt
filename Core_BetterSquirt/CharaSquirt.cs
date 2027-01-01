@@ -47,6 +47,9 @@ namespace KK_BetterSquirt
 			NewParticle = newParticle;
 			Hand = hand;
 			Voice = voice;
+#if KKS
+			DropletResources.Apply(newParticle);
+#endif
 		}
 
 		private void Update()
